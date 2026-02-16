@@ -10,10 +10,10 @@ const Profile = () => {
   const [activeTab, setActiveTab] = useState<Tab>("my");
 
   const [myTrips, setMyTrips] = useState<any[]>([]);
-  const [likedTrips, setLikedTrips] = useState<any[]>([]);
+  const [likedPosts, setLikedPosts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // ✅ FRONTEND COVER (localStorage)
+  // cover image (localStorage)
   const [coverImage, setCoverImage] = useState<string | null>(
     localStorage.getItem("profileCover")
   );
@@ -23,15 +23,37 @@ const Profile = () => {
 
     const fetchData = async () => {
       try {
-        const tripsRes = await getTrips();
-        const trips = tripsRes.data.trips ?? tripsRes.data ?? [];
-        setMyTrips(trips.filter((t: any) => t.user_id === user?.id));
+        const [tripsRes, postsRes] = await Promise.all([getTrips(), getPosts()]);
 
-        const postsRes = await getPosts();
+        const trips = tripsRes.data.trips ?? tripsRes.data ?? [];
         const posts = postsRes.data.posts ?? postsRes.data ?? [];
-        setLikedTrips(
-          posts.filter((p: any) => p.liked).map((p: any) => p.trip)
-        );
+
+        // Map: trip_id -> najnoviji post za taj trip (ako ih ima više)
+        const postByTripId = new Map<number, any>();
+        for (const p of posts) {
+          const prev = postByTripId.get(p.trip_id);
+          if (!prev || p.id > prev.id) postByTripId.set(p.trip_id, p);
+        }
+
+        // ✅ My trips: tvoji tripovi + attach post info (da likes rade i nakon refresh-a)
+        const my = trips
+          .filter((t: any) => t.user_id === user?.id)
+          .map((t: any) => {
+            const p = postByTripId.get(t.id);
+            return {
+              ...t,
+              post_id: p?.id,
+              likes_count: p?.likes_count ?? 0,
+              liked: !!p?.liked,
+            };
+          });
+
+        setMyTrips(my);
+
+        // ✅ Liked tab: postovi koje si TI lajkala
+        setLikedPosts(posts.filter((p: any) => !!p.liked));
+      } catch (err) {
+        console.error(err);
       } finally {
         setLoading(false);
       }
@@ -59,23 +81,18 @@ const Profile = () => {
 
   return (
     <div className="tc-screen">
-      {/* ✅ PROFILE COVER */}
+      {/* PROFILE COVER */}
       <div
         className="profile-cover"
         style={{
           backgroundImage: coverImage
             ? `url(${coverImage})`
-            :  `url("https://plus.unsplash.com/premium_photo-1679830513869-cd3648acb1db?w=600&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MTJ8fHRyYXZlbHxlbnwwfHwwfHx8MA%3D%3D")`,
+            : `url("https://plus.unsplash.com/premium_photo-1679830513869-cd3648acb1db?w=600&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MTJ8fHRyYXZlbHxlbnwwfHwwfHx8MA%3D%3D")`,
         }}
       >
         <label className="cover-edit-btn">
           ✎
-          <input
-            type="file"
-            accept="image/*"
-            hidden
-            onChange={handleCoverChange}
-          />
+          <input type="file" accept="image/*" hidden onChange={handleCoverChange} />
         </label>
 
         <div className="profile-avatar-large">
@@ -83,7 +100,7 @@ const Profile = () => {
         </div>
       </div>
 
-      {/* ✅ PROFILE INFO + STATS DESNO */}
+      {/* PROFILE INFO + STATS */}
       <div className="profile-info-row">
         <div className="profile-info-text">
           <h5>{user?.name}</h5>
@@ -96,7 +113,7 @@ const Profile = () => {
             <span>Trips</span>
           </div>
           <div>
-            <strong>{likedTrips.length}</strong>
+            <strong>{likedPosts.length}</strong>
             <span>Likes</span>
           </div>
         </div>
@@ -123,12 +140,11 @@ const Profile = () => {
 
       {!loading && activeTab === "my" && (
         <>
-          {myTrips.length === 0 && (
-            <div className="text-muted">No trips yet.</div>
-          )}
+          {myTrips.length === 0 && <div className="text-muted">No trips yet.</div>}
           <div className="row g-3">
-            {myTrips.map((trip) => (
+            {myTrips.map((trip: any) => (
               <div key={trip.id} className="col-12">
+                {/* sad trip ima post_id/likes_count ako postoji post */}
                 <TripCard trip={trip} />
               </div>
             ))}
@@ -138,25 +154,27 @@ const Profile = () => {
 
       {!loading && activeTab === "liked" && (
         <>
-          {likedTrips.length === 0 && (
-            <div className="text-muted">
-              You haven’t liked any trips yet.
-            </div>
+          {likedPosts.length === 0 && (
+            <div className="text-muted">You haven’t liked any trips yet.</div>
           )}
           <div className="row g-3">
-            {likedTrips.map((trip) => (
-              <div key={trip.id} className="col-12">
-                <TripCard trip={trip} />
+            {likedPosts.map((p: any) => (
+              <div key={p.id} className="col-12">
+                <TripCard
+                  trip={{
+                    ...p.trip,
+                    post_id: p.id,
+                    likes_count: p.likes_count,
+                    liked: p.liked,
+                  }}
+                />
               </div>
             ))}
           </div>
         </>
       )}
 
-      <button
-        className="btn btn-outline-danger w-100 mt-4"
-        onClick={logout}
-      >
+      <button className="btn btn-outline-danger w-100 mt-4" onClick={logout}>
         Logout
       </button>
     </div>

@@ -1,29 +1,31 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
-import { getTrips } from "../api/api";
+import { getPosts } from "../api/api";
 import TripCard from "../components/TripCard";
 import { useNavigate } from "react-router-dom";
 
 const Home = () => {
   const { user, isAuthenticated } = useAuth();
   const navigate = useNavigate();
-  const [trips, setTrips] = useState<any[]>([]);
+
+  const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!isAuthenticated) return;
 
-    const fetchTrips = async () => {
+    const fetch = async () => {
       try {
-        const res = await getTrips();
-        const allTrips = res.data.trips ?? res.data ?? [];
+        const res = await getPosts();
+        const allPosts = res.data.posts ?? res.data ?? [];
 
-        const publicTrips = allTrips.filter(
-          (trip: any) =>
-            trip.is_public && trip.user_id !== user?.id
-        );
+        // uzmi samo public tripove od drugih korisnika
+        const publicPosts = allPosts.filter((p: any) => {
+          const trip = p.trip;
+          return trip?.is_public && trip?.user_id !== user?.id;
+        });
 
-        setTrips(publicTrips);
+        setItems(publicPosts);
       } catch (err) {
         console.error(err);
       } finally {
@@ -31,7 +33,7 @@ const Home = () => {
       }
     };
 
-    fetchTrips();
+    fetch();
   }, [isAuthenticated, user]);
 
   if (!isAuthenticated) {
@@ -42,8 +44,8 @@ const Home = () => {
     return <div className="tc-screen text-muted">Loading trips…</div>;
   }
 
-  const recommended = trips[0];
-  const popular = trips.slice(1, 6);
+  const recommended = items[0];
+  const popular = items.slice(1, 6);
 
   return (
     <div className="tc-screen">
@@ -53,10 +55,7 @@ const Home = () => {
           <h5>{user?.name}</h5>
         </div>
 
-        <div
-          className="home-avatar"
-          onClick={() => navigate("/profile")}
-        >
+        <div className="home-avatar" onClick={() => navigate("/profile")}>
           {user?.name?.charAt(0).toUpperCase()}
         </div>
       </div>
@@ -64,10 +63,7 @@ const Home = () => {
       <div className="home-ai-card mb-4">
         <strong>AI Travel Assistant</strong>
         <p>Answer a few questions and get a recommendation.</p>
-        <button
-          className="btn btn-light"
-          onClick={() => navigate("/ai")}
-        >
+        <button className="btn btn-light" onClick={() => navigate("/ai")}>
           Start AI
         </button>
       </div>
@@ -77,7 +73,14 @@ const Home = () => {
       </div>
 
       {recommended ? (
-        <TripCard trip={recommended} />
+        <TripCard
+          trip={{
+            ...recommended.trip,
+            post_id: recommended.id,
+            likes_count: recommended.likes_count,
+            liked: recommended.liked,
+          }}
+        />
       ) : (
         <div className="empty-state">No trips yet ✨</div>
       )}
@@ -87,14 +90,21 @@ const Home = () => {
       </div>
 
       <div className="popular-scroll">
-        {popular.map((trip) => (
-          <div key={trip.id} style={{ minWidth: 240 }}>
-            <TripCard trip={trip} />
+        {popular.map((p: any) => (
+          <div key={p.id} style={{ minWidth: 240 }}>
+            <TripCard
+              trip={{
+                ...p.trip,
+                post_id: p.id,
+                likes_count: p.likes_count,
+                liked: p.liked,
+              }}
+            />
           </div>
-              ))}
-            </div>
-          </div>
-        );
-      };
+        ))}
+      </div>
+    </div>
+  );
+};
 
 export default Home;

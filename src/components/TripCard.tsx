@@ -37,45 +37,42 @@ const TripCard = ({ trip }: TripCardProps) => {
 
   const [loading, setLoading] = useState(false);
 
-  const handleLike = async (
-    e: React.MouseEvent<HTMLButtonElement>
-  ) => {
-    e.preventDefault();
-    e.stopPropagation();
+  const handleLike = async (e: React.MouseEvent<HTMLButtonElement>) => {
+  e.preventDefault();
+  e.stopPropagation();
 
-    if (!user || loading || trip.user_id === user.id || !trip.id) return;
+  if (!user || loading || trip.user_id === user.id || !trip.id) return;
 
-    try {
-      setLoading(true);
-      let currentPost = post;
+  try {
+    setLoading(true);
+    let currentPost = post;
 
-      if (!currentPost) {
-        const shareRes = await shareTrip(trip.id);
-        currentPost = {
-          id: shareRes.data.post.id,
-          likes_count: shareRes.data.post.likes_count,
-          liked: false,
-        };
-        setPost(currentPost);
-      }
-
-      const likeRes = await togglePostLike(currentPost.id);
-
-      setPost((prev) =>
-        prev
-          ? {
-              ...prev,
-              liked: likeRes.data.liked,
-              likes_count: likeRes.data.liked
-                ? prev.likes_count + 1
-                : prev.likes_count - 1,
-            }
-          : prev
-      );
-    } finally {
-      setLoading(false);
+    if (!currentPost) {
+      const shareRes = await shareTrip(trip.id);
+      currentPost = {
+        id: shareRes.data.post.id,
+        likes_count: Number(shareRes.data.post.likes_count ?? 0),
+        liked: false,
+      };
+      setPost(currentPost);
     }
-  };
+
+    const likeRes = await togglePostLike(currentPost.id);
+
+    setPost(prev =>
+      prev
+        ? {
+            ...prev,
+            liked: likeRes.data.liked,
+            likes_count: Number(likeRes.data.likes_count ?? prev.likes_count ?? 0),
+          }
+        : prev
+    );
+  } finally {
+    setLoading(false);
+  }
+};
+
 
   const imageUrl = trip.image
     ? `http://localhost:8000/storage/${trip.image}`
