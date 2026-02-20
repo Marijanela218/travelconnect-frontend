@@ -72,10 +72,10 @@ const TripCard = ({ trip }: TripCardProps) => {
     setLoading(false);
   }
 };
-
+  const BACKEND_URL = "http://pzi102026.studenti.sum.ba/backend";
 
   const imageUrl = trip.image
-    ? `http://localhost:8000/storage/${trip.image}`
+    ? `${BACKEND_URL}/storage/${trip.image}`
     : FALLBACK_IMAGE;
 
   return (

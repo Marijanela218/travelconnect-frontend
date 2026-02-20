@@ -4,6 +4,7 @@ import {
   loginUser,
   registerUser,
   logoutUser,
+  getMe
 } from "../api/api";
 import type { RegisterData } from "../api/api";
 
@@ -11,6 +12,11 @@ export interface User {
   id: number;
   name: string;
   email: string;
+  user_type?: "user" | "admin" | "super_admin";
+  roles?: {
+    id?: number;
+    name: string;
+  }[];
 }
 
 export interface AuthContextType {
@@ -30,29 +36,59 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   
   useEffect(() => {
-    const storedUser = localStorage.getItem("user");
+  const boot = async () => {
+    const token = localStorage.getItem("token");
 
-    if (storedUser) {
-      setUser(JSON.parse(storedUser));
+    if (!token) {
+      setLoading(false);
+      return;
     }
 
-    setLoading(false); 
-  }, []);
-
-
-  const login = async (loginValue: string, password: string) => {
-    const { data } = await loginUser({ login: loginValue, password });
-    setUser(data.user);
-    localStorage.setItem("token", data.token);
-    localStorage.setItem("user", JSON.stringify(data.user));
+    try {
+      const meRes = await getMe();
+      setUser(meRes.data.user);
+      localStorage.setItem("user", JSON.stringify(meRes.data.user));
+    } catch {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      setUser(null);
+    } finally {
+      setLoading(false);
+    }
   };
+
+  boot();
+}, []);
+
+
+
+ const login = async (loginValue: string, password: string) => {
+  const { data } = await loginUser({
+    login: loginValue,
+    password,
+  });
+
+  localStorage.setItem("token", data.token);
+
+  const meRes = await getMe();
+
+  setUser(meRes.data.user);
+  localStorage.setItem("user", JSON.stringify(meRes.data.user));
+};
 
   const register = async (data: RegisterData) => {
-    const { data: res } = await registerUser(data);
-    setUser(res.user);
-    localStorage.setItem("token", res.token);
-    localStorage.setItem("user", JSON.stringify(res.user));
-  };
+  const { data: res } = await registerUser(data);
+
+  // 1) token prvo
+  localStorage.setItem("token", res.token);
+
+  // 2) povuci user + roles
+  const meRes = await getMe();
+
+  setUser(meRes.data.user);
+  localStorage.setItem("user", JSON.stringify(meRes.data.user));
+};
+
 
   const logout = async () => {
     try {
@@ -87,3 +123,4 @@ export const useAuth = () => {
   }
   return ctx;
 };
+

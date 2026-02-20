@@ -7,8 +7,7 @@ type Tab = "my" | "liked";
 
 const Profile = () => {
   const { user, isAuthenticated, logout } = useAuth();
-  const [activeTab, setActiveTab] = useState<Tab>("my");
-
+ const [activeTab, setActiveTab] = useState<Tab>("my");
   const [myTrips, setMyTrips] = useState<any[]>([]);
   const [likedPosts, setLikedPosts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -25,8 +24,8 @@ const Profile = () => {
       try {
         const [tripsRes, postsRes] = await Promise.all([getTrips(), getPosts()]);
 
-        const trips = tripsRes.data.trips ?? tripsRes.data ?? [];
-        const posts = postsRes.data.posts ?? postsRes.data ?? [];
+        const trips = tripsRes.data?.trips ?? tripsRes.data ?? [];
+        const posts = postsRes.data?.posts ?? postsRes.data ?? [];
 
         // Map: trip_id -> najnoviji post za taj trip (ako ih ima više)
         const postByTripId = new Map<number, any>();
@@ -79,28 +78,37 @@ const Profile = () => {
     return <div className="tc-screen text-muted">Loading…</div>;
   }
 
-  return (
+ return (
+
+
     <div className="tc-screen">
-      {/* PROFILE COVER */}
+      {/* ✅ PROFILE COVER */}
       <div
         className="profile-cover"
         style={{
           backgroundImage: coverImage
             ? `url(${coverImage})`
-            : `url("https://plus.unsplash.com/premium_photo-1679830513869-cd3648acb1db?w=600&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MTJ8fHRyYXZlbHxlbnwwfHwwfHx8MA%3D%3D")`,
+            :  `url("https://plus.unsplash.com/premium_photo-1679830513869-cd3648acb1db?w=600&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MTJ8fHRyYXZlbHxlbnwwfHwwfHx8MA%3D%3D")`,
         }}
       >
         <label className="cover-edit-btn">
           ✎
-          <input type="file" accept="image/*" hidden onChange={handleCoverChange} />
+          <input
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={handleCoverChange}
+          />
         </label>
+
 
         <div className="profile-avatar-large">
           {user?.name?.charAt(0).toUpperCase()}
         </div>
-      </div>
-
-      {/* PROFILE INFO + STATS */}
+        
+</div>
+     
+      {/* ✅ PROFILE INFO + STATS DESNO */}
       <div className="profile-info-row">
         <div className="profile-info-text">
           <h5>{user?.name}</h5>
@@ -118,7 +126,7 @@ const Profile = () => {
           </div>
         </div>
       </div>
-
+    
       {/* TABS */}
       <div className="profile-tabs">
         <button
@@ -140,11 +148,12 @@ const Profile = () => {
 
       {!loading && activeTab === "my" && (
         <>
-          {myTrips.length === 0 && <div className="text-muted">No trips yet.</div>}
+          {myTrips.length === 0 && (
+            <div className="text-muted">No trips yet.</div>
+          )}
           <div className="row g-3">
-            {myTrips.map((trip: any) => (
+            {myTrips.map((trip) => (
               <div key={trip.id} className="col-12">
-                {/* sad trip ima post_id/likes_count ako postoji post */}
                 <TripCard trip={trip} />
               </div>
             ))}
@@ -155,26 +164,29 @@ const Profile = () => {
       {!loading && activeTab === "liked" && (
         <>
           {likedPosts.length === 0 && (
-            <div className="text-muted">You haven’t liked any trips yet.</div>
+            <div className="text-muted">
+              You haven’t liked any trips yet.
+            </div>
           )}
           <div className="row g-3">
-            {likedPosts.map((p: any) => (
+            {likedPosts.map((p:any) => (
               <div key={p.id} className="col-12">
-                <TripCard
-                  trip={{
-                    ...p.trip,
-                    post_id: p.id,
-                    likes_count: p.likes_count,
-                    liked: p.liked,
-                  }}
-                />
+                <TripCard trip={{
+          ...(p.trip ?? {}),       // ✅ pravi trip podaci
+          post_id: p.id,           // ✅ da like toggle zna koji post
+          likes_count: p.likes_count ?? 0,
+          liked: !!p.liked,
+        }} />
               </div>
             ))}
           </div>
         </>
       )}
 
-      <button className="btn btn-outline-danger w-100 mt-4" onClick={logout}>
+      <button
+        className="btn btn-outline-danger w-100 mt-4"
+        onClick={logout}
+      >
         Logout
       </button>
     </div>

@@ -1,7 +1,7 @@
 import axios from "axios";
 
 const API = axios.create({
-  baseURL: "/api",
+  baseURL: "http://pzi102026.studenti.sum.ba/backend/api",
   headers: {
     Accept: "application/json",
   },
@@ -40,6 +40,9 @@ export const registerUser = (data: RegisterData) =>
 
 export const logoutUser = () => API.post("/auth/logout");
 
+export const getMe = () => API.get("/me");
+
+
 
 // trips
 export const getTrips = () => API.get("/trips");
@@ -61,7 +64,11 @@ export const togglePostLike = (postId: number) =>
 
 // ai
 export const applyItinerary = (payload: any) =>
-  API.post("/ai/plan-and-apply", payload); 
+  API.post("/ai/plan-and-apply", payload);
+
+export const createTripJson = (payload: any) =>
+  API.post("/trips", payload);
+
 
 export const generateAIPlan = (payload: any) =>
   API.post("/ai/plan", payload);
@@ -70,6 +77,24 @@ export const generateAIPlan = (payload: any) =>
 export const forkTrip = (id: number) => API.post(`/trips/${id}/fork`);
 
 export const shareTrip = (id: number) => API.post(`/posts`, { trip_id: id });
+
+// ADMIN
+export const getAdminDashboard = () =>
+  API.get("/admin/dashboard");
+
+export const getAdminUsers = () =>
+  API.get("/admin/users");
+
+// SUPER ADMIN
+export const getSuperAdminDashboard = () =>
+  API.get("/super-admin/dashboard");
+
+export const updateUserRoles = (userId: number, payload: { roles: string[] }) => {
+  return API.post(`/super-admin/users/${userId}/roles`, payload);
+};
+
+export const deleteUser = (userId: number) =>
+  API.delete(`/super-admin/users/${userId}`);
 
 API.interceptors.response.use(
   (response) => response,

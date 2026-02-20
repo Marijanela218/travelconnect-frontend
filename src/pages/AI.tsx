@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { generateAIPlan } from "../api/api";
+import { applyItinerary, createTripJson } from "../api/api";
 
 type Pace = "lagano" | "normalno" | "brzo";
 type Budget = "low" | "medium" | "high";
@@ -22,6 +22,8 @@ const AI = () => {
 
   const [plan, setPlan] = useState<any | null>(null);
   const [chosenDestination, setChosenDestination] = useState<string | null>(null);
+  const [tripId, setTripId] = useState<number | null>(null);
+
   const [loading, setLoading] = useState(false);
 
   const pickDestination = (): string => {
@@ -45,19 +47,48 @@ const AI = () => {
 
   const handleGenerate = async () => {
     setLoading(true);
+    setPlan(null);
+    setTripId(null);
+
     const destination = pickDestination();
     setChosenDestination(destination);
 
     try {
+      // 1) Kreiraj trip u bazi (da dobijemo trip_id)
+      const tripRes = await createTripJson({
+        title: `AI Trip to ${destination}`,
+        destination,
+        is_public: true,
+      });
+
+      const createdTripId =
+        tripRes.data.trip?.id ?? tripRes.data.id ?? tripRes.data?.trip?.trip_id;
+
+      if (!createdTripId) throw new Error("Trip ID missing from createTrip response.");
+
+      setTripId(createdTripId);
+
+      // 2) Plan + apply na taj trip
       const payload = {
+        trip_id: createdTripId,
         destination,
         days,
         pace,
         interests: buildInterests(),
+        // budget: backend traži numeric, a ti imaš low/medium/high -> ne šalji za sad
       };
-      const res = await generateAIPlan(payload);
-      setPlan(res.data.plan);
-    } catch {
+
+      const res = await applyItinerary(payload);
+
+      // Backend bi trebao vratiti plan (ako si dodala 'plan' => $plan u response)
+      // Ako ne vrati, možeš uzeti res.data.trip i mapirati, ali najčešće plan postoji.
+      setPlan(res.data.plan ?? null);
+
+      if (!res.data.plan) {
+        console.warn("Backend nije vratio plan. Provjeri da planAndApply response ima 'plan'.");
+      }
+    } catch (e) {
+      console.error(e);
       alert("AI trenutno nije dostupan. Pokušaj ponovo.");
     } finally {
       setLoading(false);
@@ -159,11 +190,7 @@ const AI = () => {
               </label>
             </div>
 
-            <button
-              className="btn ai-cta w-100"
-              onClick={handleGenerate}
-              disabled={loading}
-            >
+            <button className="btn ai-cta w-100" onClick={handleGenerate} disabled={loading}>
               {loading ? "AI is thinking..." : "Let AI choose my destination"}
             </button>
           </>
@@ -173,16 +200,14 @@ const AI = () => {
           <>
             <div className="ai-header">
               <span className="ai-badge">AI Result</span>
-              <h4 className="ai-reveal">
-                {chosenDestination}
-              </h4>
+              <h4 className="ai-reveal">{chosenDestination}</h4>
             </div>
 
-            {plan.days.map((day: any) => (
+            {plan.days?.map((day: any) => (
               <div key={day.day} className="ai-day">
                 <strong>Day {day.day}</strong>
                 <ul>
-                  {day.items.map((item: any, idx: number) => (
+                  {day.items?.map((item: any, idx: number) => (
                     <li key={idx}>
                       <strong>{item.time}</strong> – {item.title}
                     </li>
@@ -193,14 +218,8 @@ const AI = () => {
 
             <button
               className="btn ai-cta w-100 mt-3"
-              onClick={() =>
-                navigate("/trips/create", {
-                  state: {
-                    destination: chosenDestination,
-                    aiGenerated: true,
-                  },
-                })
-              }
+              disabled={!tripId}
+              onClick={() => tripId && navigate(`/trips/${tripId}`)}
             >
               Create trip from this AI plan
             </button>

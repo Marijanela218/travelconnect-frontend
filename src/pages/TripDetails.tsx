@@ -20,6 +20,10 @@ const TripDetails = () => {
   const [forking, setForking] = useState(false);
   const [forkError, setForkError] = useState("");
 
+
+
+
+
   useEffect(() => {
     if (!id) return;
 
@@ -34,6 +38,13 @@ const TripDetails = () => {
   if (!trip) return <div className="tc-screen">Trip not found.</div>;
 
   const isOwner = user?.id === trip.user_id;
+  const isAdmin =
+  !!user?.roles?.some((r: any) => r.name === "admin" || r.name === "super_admin") ||
+  user?.user_type === "admin" ||
+  user?.user_type === "super_admin";
+
+  const canManageTrip = isOwner || isAdmin;
+
 
   const handleFork = async () => {
     if (!trip || forking) return;
@@ -55,8 +66,15 @@ const TripDetails = () => {
     }
   };
 
+  const BACKEND_URL = "http://pzi102026.studenti.sum.ba/backend";
+
+  const imageUrl = trip.image
+    ? `${BACKEND_URL}/storage/${trip.image}`
+    : FALLBACK_IMAGE;
+
+
   const heroImage = trip.image
-    ? `http://localhost:8000/storage/${trip.image}`
+    ? `${imageUrl}`
     : FALLBACK_IMAGE;
 
   const images = trip.images ?? [];
@@ -79,7 +97,7 @@ const TripDetails = () => {
         {trip.description && <p>{trip.description}</p>}
 
         <div className="mt-2">
-          💰 {trip.budget ?? 0} € &nbsp; | &nbsp; 🗓{" "}
+          User: {trip.user?.username} | 🗓{" "}
           {trip.days?.length ?? 0} days
         </div>
 
@@ -121,7 +139,7 @@ const TripDetails = () => {
       {images.length > 1 && (
         <div className="trip-gallery">
           {images.slice(1).map((img: any) => {
-            const url = `http://localhost:8000/storage/${img.image}`;
+            const url = `http://pzi102026.studenti.sum.ba/backend/storage/${img.image}`;
             return (
               <div
                 key={img.id}
@@ -135,7 +153,7 @@ const TripDetails = () => {
       )}
 
       <div className="mt-4">
-        {isOwner && (
+        {canManageTrip && (
           <div className="d-flex gap-2">
             <Link
               to={`/trips/edit/${trip.id}`}
